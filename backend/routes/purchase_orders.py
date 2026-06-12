@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Depends, Query
 from database import db
 from models import (
     PurchaseOrderCreate, PurchaseOrderUpdate, PurchaseOrder, DashboardStats,
+    MonthlyStat,
 )
 from auth_utils import get_current_user
 
@@ -87,13 +88,20 @@ async def delete_po(po_id: str, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="Purchase order not found.")
 
 
+def _effective_sold_price(doc: dict) -> float:
+    sold_price = doc.get("sold_price")
+    return sold_price if sold_price is not None else doc["mrp_price"]
+
+
 @router.get("/dashboard/stats", response_model=DashboardStats)
 async def dashboard_stats(user: dict = Depends(get_current_user)):
     docs = await db.purchase_orders.find({"user_id": user["id"]}, {"_id": 0}).to_list(5000)
     total_purchase = sum(d["actual_price"] * d["quantity"] for d in docs)
     sold = [d for d in docs if d.get("sale_date")]
-    total_sales = sum(d["mrp_price"] * d["quantity"] for d in sold)
-    net_profit = sum((d["mrp_price"] - d["actual_price"]) * d["quantity"] for d in sold)
+    total_sales = sum(_effective_sold_price(d) * d["quantity"] for d in sold)
+    net_profit = sum(
+        (_effective_sold_price(d) - d["actual_price"]) * d["quantity"] for d in sold
+    )
     return DashboardStats(
         total_orders=len(docs),
         total_purchase_value=round(total_purchase, 2),
@@ -103,3 +111,47 @@ async def dashboard_stats(user: dict = Depends(get_current_user)):
         in_stock_orders=len(docs) - len(sold),
         total_quantity=sum(d["quantity"] for d in docs),
     )
+
+
+MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+               "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+@router.get("/dashboard/monthly", response_model=List[MonthlyStat])
+async def dashboard_monthly(user: dict = Depends(get_current_user)):
+    docs = await db.purchase_orders.find({"user_id": user["id"]}, {"_id": 0}).to_list(5000)
+    months: dict = {}
+
+    def bucket(month: str) -> dict:
+        if month not in months:
+            months[month] = {"investment": 0.0, "sold_amount": 0.0, "profit": 0.0, "loss": 0.0}
+        return months[month]
+
+    for d in docs:
+        purchase_month = d["purchase_date"][:7]
+        bucket(purchase_month)["investment"] += d["actual_price"] * d["quantity"]
+        if d.get("sale_date"):
+            sale_month = d["sale_date"][:7]
+            b = bucket(sale_month)
+            sold_total = _effective_sold_price(d) * d["quantity"]
+            item_net = sold_total - d["actual_price"] * d["quantity"]
+            b["sold_amount"] += sold_total
+            if item_net >= 0:
+                b["profit"] += item_net
+            else:
+                b["loss"] += abs(item_net)
+
+    result = []
+    for month in sorted(months.keys(), reverse=True)[:12]:
+        m = months[month]
+        year, mm = month.split("-")
+        result.append(MonthlyStat(
+            month=month,
+            label=f"{MONTH_NAMES[int(mm) - 1]} {year}",
+            investment=round(m["investment"], 2),
+            sold_amount=round(m["sold_amount"], 2),
+            profit=round(m["profit"], 2),
+            loss=round(m["loss"], 2),
+            net=round(m["profit"] - m["loss"], 2),
+        ))
+    return result

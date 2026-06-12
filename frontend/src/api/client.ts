@@ -79,6 +79,7 @@ export interface PurchaseOrder {
   quantity: number;
   mrp_price: number;
   actual_price: number;
+  sold_price: number | null;
   purchase_date: string;
   sale_date: string | null;
   created_at: string;
@@ -92,8 +93,19 @@ export interface POPayload {
   quantity: number;
   mrp_price: number;
   actual_price: number;
+  sold_price: number | null;
   purchase_date: string;
   sale_date: string | null;
+}
+
+export interface MonthlyStat {
+  month: string;
+  label: string;
+  investment: number;
+  sold_amount: number;
+  profit: number;
+  loss: number;
+  net: number;
 }
 
 export interface DashboardStats {

@@ -34,6 +34,7 @@ export default function POForm() {
   const [quantity, setQuantity] = useState("");
   const [mrpPrice, setMrpPrice] = useState("");
   const [actualPrice, setActualPrice] = useState("");
+  const [soldPrice, setSoldPrice] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(todayISO());
   const [saleDate, setSaleDate] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -52,6 +53,7 @@ export default function POForm() {
         setQuantity(String(po.quantity));
         setMrpPrice(String(po.mrp_price));
         setActualPrice(String(po.actual_price));
+        setSoldPrice(po.sold_price != null ? String(po.sold_price) : "");
         setPurchaseDate(po.purchase_date);
         setSaleDate(po.sale_date || "");
       } catch (e: any) {
@@ -79,6 +81,12 @@ export default function POForm() {
       errs.saleDate = "Use format YYYY-MM-DD";
     if (saleDate && isValidISODate(saleDate) && saleDate < purchaseDate)
       errs.saleDate = "Sale date cannot be before purchase date";
+    if (saleDate && !soldPrice) errs.soldPrice = "Enter sold price for sold items";
+    if (soldPrice) {
+      const sp = parseFloat(soldPrice);
+      if (isNaN(sp) || sp < 0) errs.soldPrice = "Enter a valid sold price";
+      else if (!saleDate) errs.saleDate = "Set sale date when sold price is entered";
+    }
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -94,6 +102,7 @@ export default function POForm() {
       quantity: parseInt(quantity, 10),
       mrp_price: parseFloat(mrpPrice),
       actual_price: parseFloat(actualPrice),
+      sold_price: soldPrice ? parseFloat(soldPrice) : null,
       purchase_date: purchaseDate,
       sale_date: saleDate || null,
     };
@@ -240,6 +249,14 @@ export default function POForm() {
             <Text style={styles.fieldError}>{errors.purchaseDate}</Text>
           ) : null}
         </View>
+
+        {renderField("Sold Price (₹ per piece)", soldPrice, (v) => setSoldPrice(v.replace(/[^0-9.]/g, "")), {
+          testID: "po-sold-input",
+          placeholder: "Price you sold at",
+          errorKey: "soldPrice",
+          keyboardType: "decimal-pad",
+          optional: true,
+        })}
 
         <View style={styles.field}>
           <View style={styles.dateLabelRow}>

@@ -12,7 +12,7 @@ import { useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
-import { api, DashboardStats, PurchaseOrder } from "@/src/api/client";
+import { api, DashboardStats, MonthlyStat, PurchaseOrder } from "@/src/api/client";
 import { useAuth } from "@/src/context/AuthContext";
 import { formatCurrency, formatDate } from "@/src/utils/format";
 import { Colors, Spacing, Radius, Fonts } from "@/src/theme";
@@ -23,6 +23,7 @@ export default function Dashboard() {
   const { user, logout } = useAuth();
 
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [monthly, setMonthly] = useState<MonthlyStat[]>([]);
   const [recent, setRecent] = useState<PurchaseOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -31,11 +32,13 @@ export default function Dashboard() {
   const load = useCallback(async () => {
     try {
       setError("");
-      const [s, pos] = await Promise.all([
+      const [s, m, pos] = await Promise.all([
         api.get<DashboardStats>("/dashboard/stats"),
+        api.get<MonthlyStat[]>("/dashboard/monthly"),
         api.get<PurchaseOrder[]>("/purchase-orders"),
       ]);
       setStats(s);
+      setMonthly(m);
       setRecent(pos.slice(0, 5));
     } catch (e: any) {
       setError(e?.message || "Failed to load metrics.");
@@ -179,6 +182,63 @@ export default function Dashboard() {
               </View>
             </View>
 
+            {monthly.length > 0 && (
+              <>
+                <View style={styles.sectionRow}>
+                  <Text style={styles.sectionTitle}>Monthly Summary</Text>
+                </View>
+                {monthly.map((m) => (
+                  <View key={m.month} style={styles.monthCard} testID={`monthly-card-${m.month}`}>
+                    <View style={styles.monthHeader}>
+                      <Text style={styles.monthLabel}>{m.label}</Text>
+                      <Text
+                        style={[
+                          styles.monthNet,
+                          { color: m.net >= 0 ? Colors.success : Colors.error },
+                        ]}
+                        testID={`monthly-net-${m.month}`}
+                      >
+                        {m.net >= 0 ? "+" : ""}
+                        {formatCurrency(m.net)}
+                      </Text>
+                    </View>
+                    <View style={styles.monthGrid}>
+                      <View style={styles.monthCell}>
+                        <Text style={styles.monthCellLabel}>Investment</Text>
+                        <Text style={styles.monthCellValue} testID={`monthly-investment-${m.month}`}>
+                          {formatCurrency(m.investment)}
+                        </Text>
+                      </View>
+                      <View style={styles.monthCell}>
+                        <Text style={styles.monthCellLabel}>Sold Amount</Text>
+                        <Text style={styles.monthCellValue} testID={`monthly-sold-${m.month}`}>
+                          {formatCurrency(m.sold_amount)}
+                        </Text>
+                      </View>
+                      <View style={styles.monthCell}>
+                        <Text style={styles.monthCellLabel}>Profit</Text>
+                        <Text style={[styles.monthCellValue, { color: Colors.success }]} testID={`monthly-profit-${m.month}`}>
+                          {formatCurrency(m.profit)}
+                        </Text>
+                      </View>
+                      <View style={styles.monthCell}>
+                        <Text style={styles.monthCellLabel}>Loss</Text>
+                        <Text
+                          style={[
+                            styles.monthCellValue,
+                            { color: m.loss > 0 ? Colors.error : Colors.muted },
+                          ]}
+                          testID={`monthly-loss-${m.month}`}
+                        >
+                          {formatCurrency(m.loss)}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                ))}
+              </>
+            )}
+
             <View style={styles.sectionRow}>
               <Text style={styles.sectionTitle}>Recent Activity</Text>
               <Pressable onPress={() => router.push("/(tabs)/orders")} testID="dashboard-view-all">
@@ -313,6 +373,39 @@ const styles = StyleSheet.create({
     color: Colors.onSurface,
   },
   viewAll: { fontSize: 13, color: Colors.brandPrimary, fontFamily: Fonts.displayMedium },
+  monthCard: {
+    backgroundColor: Colors.surfaceSecondary,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
+  },
+  monthHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.md,
+    paddingBottom: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  monthLabel: { fontSize: 15, fontFamily: Fonts.display, color: Colors.onSurface },
+  monthNet: { fontSize: 15, fontFamily: Fonts.display },
+  monthGrid: { flexDirection: "row", flexWrap: "wrap" },
+  monthCell: { width: "50%", marginBottom: Spacing.sm },
+  monthCellLabel: {
+    fontSize: 11,
+    color: Colors.muted,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  monthCellValue: {
+    fontSize: 15,
+    fontFamily: Fonts.displayMedium,
+    color: Colors.onSurface,
+    marginTop: 2,
+  },
   emptyBox: {
     alignItems: "center",
     paddingVertical: Spacing.xxl,

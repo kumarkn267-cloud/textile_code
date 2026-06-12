@@ -81,9 +81,11 @@ export default function PODetail() {
   }
 
   const sold = !!po.sale_date;
+  const effSoldPrice = po.sold_price ?? po.mrp_price;
   const totalCost = po.actual_price * po.quantity;
   const totalMrp = po.mrp_price * po.quantity;
-  const profit = (po.mrp_price - po.actual_price) * po.quantity;
+  const totalSold = effSoldPrice * po.quantity;
+  const profit = (effSoldPrice - po.actual_price) * po.quantity;
 
   return (
     <View style={styles.container}>
@@ -123,6 +125,14 @@ export default function PODetail() {
               <Text style={styles.lineLabel}>MRP Price (per piece)</Text>
               <Text style={styles.lineValue}>{formatCurrency(po.mrp_price)}</Text>
             </View>
+            {po.sold_price != null ? (
+              <View style={styles.lineRow}>
+                <Text style={styles.lineLabel}>Sold Price (per piece)</Text>
+                <Text style={styles.lineValue} testID="po-detail-sold-price">
+                  {formatCurrency(po.sold_price)}
+                </Text>
+              </View>
+            ) : null}
             <View style={styles.lineRow}>
               <Text style={styles.lineLabel}>Total Cost</Text>
               <Text style={styles.lineValue}>{formatCurrency(totalCost)}</Text>
@@ -131,9 +141,21 @@ export default function PODetail() {
               <Text style={styles.lineLabel}>Total MRP Value</Text>
               <Text style={styles.lineValue}>{formatCurrency(totalMrp)}</Text>
             </View>
+            {sold ? (
+              <View style={styles.lineRow}>
+                <Text style={styles.lineLabel}>Total Sold Amount</Text>
+                <Text style={styles.lineValue} testID="po-detail-sold-total">
+                  {formatCurrency(totalSold)}
+                </Text>
+              </View>
+            ) : null}
             <View style={[styles.lineRow, styles.profitRow]}>
               <Text style={[styles.lineLabel, { color: Colors.onBrandTertiary }]}>
-                {sold ? "Profit Earned" : "Potential Profit"}
+                {sold
+                  ? profit >= 0
+                    ? "Profit Earned"
+                    : "Loss Incurred"
+                  : "Potential Profit (at MRP)"}
               </Text>
               <Text
                 style={[

@@ -69,6 +69,7 @@ class PurchaseOrderCreate(BaseModel):
     quantity: int = Field(..., gt=0)
     mrp_price: float = Field(..., ge=0)
     actual_price: float = Field(..., ge=0)
+    sold_price: Optional[float] = Field(None, ge=0)
     purchase_date: str  # ISO date YYYY-MM-DD
     sale_date: Optional[str] = None
 
@@ -101,6 +102,7 @@ class PurchaseOrder(BaseModel):
     quantity: int
     mrp_price: float
     actual_price: float
+    sold_price: Optional[float] = None
     purchase_date: str
     sale_date: Optional[str] = None
     created_at: datetime = Field(default_factory=utcnow)
@@ -115,3 +117,13 @@ class DashboardStats(BaseModel):
     sold_orders: int
     in_stock_orders: int
     total_quantity: int
+
+
+class MonthlyStat(BaseModel):
+    month: str  # YYYY-MM
+    label: str  # e.g. "Feb 2026"
+    investment: float
+    sold_amount: float
+    profit: float
+    loss: float
+    net: float
