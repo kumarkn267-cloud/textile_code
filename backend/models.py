@@ -8,6 +8,11 @@ def utcnow():
     return datetime.now(timezone.utc)
 
 
+def _validate_iso_date(v: str) -> str:
+    datetime.strptime(v, "%Y-%m-%d")
+    return v
+
+
 # ---------- Auth ----------
 class RegisterRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=60)
@@ -65,27 +70,16 @@ class TokenResponse(BaseModel):
 class PurchaseOrderCreate(BaseModel):
     product_name: str = Field(..., min_length=1, max_length=120)
     supplier_name: str = Field(..., min_length=1, max_length=120)
-    customer_name: Optional[str] = None
     quantity: int = Field(..., gt=0)
     mrp_price: float = Field(..., ge=0)
     actual_price: float = Field(..., ge=0)
-    sold_price: Optional[float] = Field(None, ge=0)
+    selling_price: Optional[float] = Field(None, ge=0)
     purchase_date: str  # ISO date YYYY-MM-DD
-    sale_date: Optional[str] = None
 
     @field_validator("purchase_date")
     @classmethod
     def validate_purchase_date(cls, v: str) -> str:
-        datetime.strptime(v, "%Y-%m-%d")
-        return v
-
-    @field_validator("sale_date")
-    @classmethod
-    def validate_sale_date(cls, v: Optional[str]) -> Optional[str]:
-        if v is None or v == "":
-            return None
-        datetime.strptime(v, "%Y-%m-%d")
-        return v
+        return _validate_iso_date(v)
 
 
 class PurchaseOrderUpdate(PurchaseOrderCreate):
@@ -98,25 +92,61 @@ class PurchaseOrder(BaseModel):
     user_id: str
     product_name: str
     supplier_name: str
-    customer_name: Optional[str] = None
     quantity: int
     mrp_price: float
     actual_price: float
-    sold_price: Optional[float] = None
+    selling_price: Optional[float] = None
     purchase_date: str
-    sale_date: Optional[str] = None
+    sold_quantity: int = 0
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
 
+# ---------- Sales ----------
+class SaleCreate(BaseModel):
+    po_id: str
+    customer_name: Optional[str] = None
+    quantity: int = Field(..., gt=0)
+    sold_price: float = Field(..., ge=0)
+    sale_date: str  # ISO date YYYY-MM-DD
+
+    @field_validator("sale_date")
+    @classmethod
+    def validate_sale_date(cls, v: str) -> str:
+        return _validate_iso_date(v)
+
+
+class SaleUpdate(SaleCreate):
+    pass
+
+
+class Sale(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    sale_number: str
+    user_id: str
+    po_id: str
+    po_number: str
+    product_name: str
+    supplier_name: str
+    actual_price: float  # snapshot from PO for profit calc
+    customer_name: Optional[str] = None
+    quantity: int
+    sold_price: float
+    sale_date: str
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+# ---------- Dashboard ----------
 class DashboardStats(BaseModel):
     total_orders: int
+    total_sales: int
+    purchased_items: int
+    sold_items: int
+    in_stock_items: int
     total_purchase_value: float
     total_sales_value: float
     net_profit: float
-    sold_orders: int
-    in_stock_orders: int
-    total_quantity: int
 
 
 class MonthlyStat(BaseModel):

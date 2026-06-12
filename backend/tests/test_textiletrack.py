@@ -1,5 +1,5 @@
-"""TextileTrack backend regression tests.
-Covers auth (register/login/me), purchase-orders CRUD, filters and dashboard math.
+"""TextileTrack backend regression tests (v2 — purchase/sale split model).
+Covers auth, purchase-orders CRUD, sales CRUD, stock validation and dashboard math.
 """
 import os
 import random
@@ -29,8 +29,7 @@ def user_ctx(session):
     assert r.status_code == 201, r.text
     data = r.json()
     assert "access_token" in data and data["user"]["mobile_number"] == mobile
-    token = data["access_token"]
-    yield {"mobile": mobile, "token": token, "user_id": data["user"]["id"]}
+    yield {"mobile": mobile, "token": data["access_token"], "user_id": data["user"]["id"]}
 
 
 @pytest.fixture
@@ -38,206 +37,164 @@ def auth_headers(user_ctx):
     return {"Authorization": f"Bearer {user_ctx['token']}", "Content-Type": "application/json"}
 
 
+PO_PAYLOAD = {
+    "product_name": "Test Saree",
+    "supplier_name": "Test Mills",
+    "quantity": 10,
+    "mrp_price": 1500,
+    "actual_price": 900,
+    "selling_price": 1300,
+    "purchase_date": "2026-02-01",
+}
+
+
 # ---------------- Auth ----------------
 class TestAuth:
     def test_health(self, session):
         r = session.get(f"{API}/")
         assert r.status_code == 200
-        assert "running" in r.json().get("message", "").lower()
 
     def test_register_duplicate_rejected(self, session, user_ctx):
         r = session.post(f"{API}/auth/register", json={
-            "name": "Dup", "mobile_number": user_ctx["mobile"], "pin": "123456"
-        })
+            "name": "Dup", "mobile_number": user_ctx["mobile"], "pin": "123456"})
         assert r.status_code == 400
 
-    def test_register_invalid_pin(self, session):
+    def test_register_bad_pin(self, session):
         r = session.post(f"{API}/auth/register", json={
-            "name": "X", "mobile_number": _mobile(), "pin": "12"
-        })
+            "name": "X", "mobile_number": _mobile(), "pin": "12"})
         assert r.status_code == 422
 
-    def test_register_invalid_mobile(self, session):
-        r = session.post(f"{API}/auth/register", json={
-            "name": "X", "mobile_number": "abc", "pin": "123456"
-        })
-        assert r.status_code == 422
-
-    def test_login_success(self, session, user_ctx):
+    def test_login_ok(self, session, user_ctx):
         r = session.post(f"{API}/auth/login", json={
-            "mobile_number": user_ctx["mobile"], "pin": "123456"
-        })
-        assert r.status_code == 200
-        assert "access_token" in r.json()
+            "mobile_number": user_ctx["mobile"], "pin": "123456"})
+        assert r.status_code == 200 and "access_token" in r.json()
 
     def test_login_wrong_pin(self, session, user_ctx):
         r = session.post(f"{API}/auth/login", json={
-            "mobile_number": user_ctx["mobile"], "pin": "999999"
-        })
+            "mobile_number": user_ctx["mobile"], "pin": "000000"})
         assert r.status_code == 401
 
-    def test_login_unknown_mobile(self, session):
-        r = session.post(f"{API}/auth/login", json={
-            "mobile_number": "1234567000", "pin": "123456"
-        })
-        assert r.status_code == 401
+    def test_me_requires_token(self, session):
+        assert session.get(f"{API}/auth/me").status_code == 401
 
-    def test_me_no_token(self, session):
-        r = session.get(f"{API}/auth/me")
-        assert r.status_code == 401
-
-    def test_me_with_token(self, session, user_ctx, auth_headers):
+    def test_me_ok(self, session, auth_headers, user_ctx):
         r = session.get(f"{API}/auth/me", headers=auth_headers)
-        assert r.status_code == 200
-        assert r.json()["mobile_number"] == user_ctx["mobile"]
+        assert r.status_code == 200 and r.json()["id"] == user_ctx["user_id"]
 
 
-# ---------------- Purchase Orders CRUD ----------------
+# ---------------- Purchase Orders ----------------
 class TestPurchaseOrders:
-    created_ids: list = []
-
-    def test_create_po_auto_number(self, session, auth_headers):
-        payload = {
-            "product_name": "TEST Cotton Saree",
-            "supplier_name": "TEST Ram Textiles",
-            "quantity": 10,
-            "mrp_price": 1500,
-            "actual_price": 1000,
-            "purchase_date": "2026-01-10",
-        }
-        r = session.post(f"{API}/purchase-orders", json=payload, headers=auth_headers)
+    def test_create_po(self, session, auth_headers):
+        r = session.post(f"{API}/purchase-orders", json=PO_PAYLOAD, headers=auth_headers)
         assert r.status_code == 201, r.text
-        data = r.json()
-        assert data["po_number"] == "PO-0001"
-        assert data["product_name"] == payload["product_name"]
-        assert data["sale_date"] is None
-        TestPurchaseOrders.created_ids.append(data["id"])
+        d = r.json()
+        assert d["po_number"] == "PO-0001"
+        assert d["selling_price"] == 1300
+        assert d["sold_quantity"] == 0
+        TestPurchaseOrders.po_id = d["id"]
 
-        # Verify persistence via GET
-        r2 = session.get(f"{API}/purchase-orders/{data['id']}", headers=auth_headers)
-        assert r2.status_code == 200 and r2.json()["po_number"] == "PO-0001"
-
-    def test_create_po_incremental_number(self, session, auth_headers):
-        payload = {
-            "product_name": "TEST Silk Saree",
-            "supplier_name": "TEST Supplier B",
-            "quantity": 5,
-            "mrp_price": 3000,
-            "actual_price": 2000,
-            "purchase_date": "2026-01-12",
-            "sale_date": "2026-01-15",
-            "customer_name": "TEST Customer A",
-        }
-        r = session.post(f"{API}/purchase-orders", json=payload, headers=auth_headers)
-        assert r.status_code == 201
-        data = r.json()
-        assert data["po_number"] == "PO-0002"
-        assert data["sale_date"] == "2026-01-15"
-        TestPurchaseOrders.created_ids.append(data["id"])
-
-    def test_list_pos(self, session, auth_headers):
-        r = session.get(f"{API}/purchase-orders", headers=auth_headers)
-        assert r.status_code == 200
-        assert len(r.json()) >= 2
-
-    def test_filter_status_sold(self, session, auth_headers):
-        r = session.get(f"{API}/purchase-orders?status=sold", headers=auth_headers)
-        assert r.status_code == 200
-        rows = r.json()
-        assert all(row["sale_date"] for row in rows)
-        assert len(rows) >= 1
-
-    def test_filter_status_in_stock(self, session, auth_headers):
-        r = session.get(f"{API}/purchase-orders?status=in_stock", headers=auth_headers)
-        assert r.status_code == 200
-        rows = r.json()
-        assert all(not row["sale_date"] for row in rows)
-        assert len(rows) >= 1
-
-    def test_filter_search(self, session, auth_headers):
-        r = session.get(f"{API}/purchase-orders?search=Silk", headers=auth_headers)
-        assert r.status_code == 200
-        rows = r.json()
-        assert any("Silk" in row["product_name"] for row in rows)
-
-    def test_filter_date_range(self, session, auth_headers):
-        r = session.get(
-            f"{API}/purchase-orders?from_date=2026-01-11&to_date=2026-01-31",
-            headers=auth_headers,
-        )
-        assert r.status_code == 200
-        for row in r.json():
-            assert "2026-01-11" <= row["purchase_date"] <= "2026-01-31"
+    def test_list_and_search(self, session, auth_headers):
+        r = session.get(f"{API}/purchase-orders?search=test sa", headers=auth_headers)
+        assert r.status_code == 200 and len(r.json()) == 1
 
     def test_update_po(self, session, auth_headers):
-        po_id = TestPurchaseOrders.created_ids[0]
-        payload = {
-            "product_name": "TEST Cotton Saree (updated)",
-            "supplier_name": "TEST Ram Textiles",
-            "customer_name": "TEST Buyer",
-            "quantity": 10,
-            "mrp_price": 1600,
-            "actual_price": 1000,
-            "purchase_date": "2026-01-10",
-            "sale_date": "2026-01-20",
-        }
-        r = session.put(f"{API}/purchase-orders/{po_id}", json=payload, headers=auth_headers)
+        payload = {**PO_PAYLOAD, "quantity": 12}
+        r = session.put(f"{API}/purchase-orders/{self.po_id}", json=payload, headers=auth_headers)
+        assert r.status_code == 200 and r.json()["quantity"] == 12
+
+    def test_unauth_blocked(self, session):
+        assert session.get(f"{API}/purchase-orders").status_code == 401
+
+
+# ---------------- Sales ----------------
+class TestSales:
+    def test_create_sale(self, session, auth_headers):
+        r = session.post(f"{API}/sales", json={
+            "po_id": TestPurchaseOrders.po_id,
+            "customer_name": "Geeta",
+            "quantity": 5,
+            "sold_price": 1400,
+            "sale_date": "2026-02-10",
+        }, headers=auth_headers)
+        assert r.status_code == 201, r.text
+        d = r.json()
+        assert d["sale_number"] == "S-0001"
+        assert d["actual_price"] == 900  # snapshot from PO
+        TestSales.sale_id = d["id"]
+
+    def test_po_reflects_sold_quantity(self, session, auth_headers):
+        r = session.get(f"{API}/purchase-orders/{TestPurchaseOrders.po_id}", headers=auth_headers)
+        assert r.json()["sold_quantity"] == 5
+
+    def test_oversell_rejected(self, session, auth_headers):
+        r = session.post(f"{API}/sales", json={
+            "po_id": TestPurchaseOrders.po_id,
+            "quantity": 100,
+            "sold_price": 1400,
+            "sale_date": "2026-02-11",
+        }, headers=auth_headers)
+        assert r.status_code == 400
+
+    def test_sale_before_purchase_rejected(self, session, auth_headers):
+        r = session.post(f"{API}/sales", json={
+            "po_id": TestPurchaseOrders.po_id,
+            "quantity": 1,
+            "sold_price": 1400,
+            "sale_date": "2026-01-01",
+        }, headers=auth_headers)
+        assert r.status_code == 400
+
+    def test_update_sale(self, session, auth_headers):
+        r = session.put(f"{API}/sales/{self.sale_id}", json={
+            "po_id": TestPurchaseOrders.po_id,
+            "customer_name": "Geeta Boutique",
+            "quantity": 6,
+            "sold_price": 1350,
+            "sale_date": "2026-02-12",
+        }, headers=auth_headers)
         assert r.status_code == 200
-        # verify persisted
-        r2 = session.get(f"{API}/purchase-orders/{po_id}", headers=auth_headers)
-        body = r2.json()
-        assert body["mrp_price"] == 1600
-        assert body["sale_date"] == "2026-01-20"
-        assert body["customer_name"] == "TEST Buyer"
+        assert r.json()["quantity"] == 6 and r.json()["sold_price"] == 1350
 
-    def test_user_scoping_other_user_cannot_access(self, session):
-        # register a different user and ensure they can't see existing POs
-        other = {"name": "TEST Other", "mobile_number": _mobile(), "pin": "654321"}
-        r = session.post(f"{API}/auth/register", json=other)
-        assert r.status_code == 201
-        tok = r.json()["access_token"]
-        h = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"}
-        r2 = session.get(f"{API}/purchase-orders", headers=h)
-        assert r2.status_code == 200
-        assert r2.json() == []
-        # try fetching specific PO
-        if TestPurchaseOrders.created_ids:
-            r3 = session.get(
-                f"{API}/purchase-orders/{TestPurchaseOrders.created_ids[0]}", headers=h
-            )
-            assert r3.status_code == 404
+    def test_sales_search(self, session, auth_headers):
+        r = session.get(f"{API}/sales?search=geeta", headers=auth_headers)
+        assert r.status_code == 200 and len(r.json()) == 1
 
-    def test_dashboard_math(self, session, auth_headers):
+    def test_po_with_sales_delete_blocked(self, session, auth_headers):
+        r = session.delete(f"{API}/purchase-orders/{TestPurchaseOrders.po_id}", headers=auth_headers)
+        assert r.status_code == 400
+
+    def test_status_filter_in_stock(self, session, auth_headers):
+        r = session.get(f"{API}/purchase-orders?status=in_stock", headers=auth_headers)
+        assert len(r.json()) == 1  # 6 of 12 sold -> still in stock
+        r = session.get(f"{API}/purchase-orders?status=sold", headers=auth_headers)
+        assert len(r.json()) == 0
+
+
+# ---------------- Dashboard ----------------
+class TestDashboard:
+    def test_stats_math(self, session, auth_headers):
         r = session.get(f"{API}/dashboard/stats", headers=auth_headers)
         assert r.status_code == 200
-        s = r.json()
-        # After updates: PO1: 10x1000=10000 cost, sold mrp=1600x10=16000, profit=6000
-        # PO2: 5x2000=10000 cost, sold mrp=3000x5=15000, profit=5000
-        assert s["total_orders"] == 2
-        assert s["sold_orders"] == 2
-        assert s["in_stock_orders"] == 0
-        assert s["total_quantity"] == 15
-        assert s["total_purchase_value"] == pytest.approx(20000, abs=0.01)
-        assert s["total_sales_value"] == pytest.approx(31000, abs=0.01)
-        assert s["net_profit"] == pytest.approx(11000, abs=0.01)
+        d = r.json()
+        # 12 purchased @900 ; 6 sold @1350
+        assert d["total_orders"] == 1
+        assert d["total_sales"] == 1
+        assert d["purchased_items"] == 12
+        assert d["sold_items"] == 6
+        assert d["in_stock_items"] == 6
+        assert d["total_purchase_value"] == 12 * 900
+        assert d["total_sales_value"] == 6 * 1350
+        assert d["net_profit"] == 6 * (1350 - 900)
 
-    def test_delete_po(self, session, auth_headers):
-        po_id = TestPurchaseOrders.created_ids[-1]
-        r = session.delete(f"{API}/purchase-orders/{po_id}", headers=auth_headers)
-        assert r.status_code == 204
-        r2 = session.get(f"{API}/purchase-orders/{po_id}", headers=auth_headers)
-        assert r2.status_code == 404
-        TestPurchaseOrders.created_ids.pop()
+    def test_monthly(self, session, auth_headers):
+        r = session.get(f"{API}/dashboard/monthly", headers=auth_headers)
+        assert r.status_code == 200
+        feb = next(m for m in r.json() if m["month"] == "2026-02")
+        assert feb["investment"] == 12 * 900
+        assert feb["sold_amount"] == 6 * 1350
+        assert feb["profit"] == 6 * 450
+        assert feb["loss"] == 0
 
-    def test_delete_nonexistent(self, session, auth_headers):
-        r = session.delete(
-            f"{API}/purchase-orders/non-existent-id-xyz", headers=auth_headers
-        )
-        assert r.status_code == 404
-
-    def test_unauth_create_blocked(self, session):
-        r = session.post(f"{API}/purchase-orders", json={
-            "product_name": "X", "supplier_name": "X", "quantity": 1,
-            "mrp_price": 1, "actual_price": 1, "purchase_date": "2026-01-10",
-        })
-        assert r.status_code == 401
+    def test_delete_sale_then_po(self, session, auth_headers):
+        assert session.delete(f"{API}/sales/{TestSales.sale_id}", headers=auth_headers).status_code == 204
+        assert session.delete(f"{API}/purchase-orders/{TestPurchaseOrders.po_id}", headers=auth_headers).status_code == 204

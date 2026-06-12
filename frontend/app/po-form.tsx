@@ -30,13 +30,11 @@ export default function POForm() {
 
   const [productName, setProductName] = useState("");
   const [supplierName, setSupplierName] = useState("");
-  const [customerName, setCustomerName] = useState("");
   const [quantity, setQuantity] = useState("");
   const [mrpPrice, setMrpPrice] = useState("");
   const [actualPrice, setActualPrice] = useState("");
-  const [soldPrice, setSoldPrice] = useState("");
+  const [sellingPrice, setSellingPrice] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(todayISO());
-  const [saleDate, setSaleDate] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(isEdit);
@@ -49,13 +47,11 @@ export default function POForm() {
         const po = await api.get<PurchaseOrder>(`/purchase-orders/${id}`);
         setProductName(po.product_name);
         setSupplierName(po.supplier_name);
-        setCustomerName(po.customer_name || "");
         setQuantity(String(po.quantity));
         setMrpPrice(String(po.mrp_price));
         setActualPrice(String(po.actual_price));
-        setSoldPrice(po.sold_price != null ? String(po.sold_price) : "");
+        setSellingPrice(po.selling_price != null ? String(po.selling_price) : "");
         setPurchaseDate(po.purchase_date);
-        setSaleDate(po.sale_date || "");
       } catch (e: any) {
         setApiError(e?.message || "Failed to load purchase order.");
       } finally {
@@ -77,15 +73,9 @@ export default function POForm() {
       errs.actualPrice = "Enter a valid price";
     if (!isValidISODate(purchaseDate))
       errs.purchaseDate = "Use format YYYY-MM-DD";
-    if (saleDate && !isValidISODate(saleDate))
-      errs.saleDate = "Use format YYYY-MM-DD";
-    if (saleDate && isValidISODate(saleDate) && saleDate < purchaseDate)
-      errs.saleDate = "Sale date cannot be before purchase date";
-    if (saleDate && !soldPrice) errs.soldPrice = "Enter sold price for sold items";
-    if (soldPrice) {
-      const sp = parseFloat(soldPrice);
-      if (isNaN(sp) || sp < 0) errs.soldPrice = "Enter a valid sold price";
-      else if (!saleDate) errs.saleDate = "Set sale date when sold price is entered";
+    if (sellingPrice) {
+      const sp = parseFloat(sellingPrice);
+      if (isNaN(sp) || sp < 0) errs.sellingPrice = "Enter a valid selling price";
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -98,13 +88,11 @@ export default function POForm() {
     const payload: POPayload = {
       product_name: productName.trim(),
       supplier_name: supplierName.trim(),
-      customer_name: customerName.trim() || null,
       quantity: parseInt(quantity, 10),
       mrp_price: parseFloat(mrpPrice),
       actual_price: parseFloat(actualPrice),
-      sold_price: soldPrice ? parseFloat(soldPrice) : null,
+      selling_price: sellingPrice ? parseFloat(sellingPrice) : null,
       purchase_date: purchaseDate,
-      sale_date: saleDate || null,
     };
     try {
       if (isEdit) {
@@ -194,12 +182,6 @@ export default function POForm() {
           placeholder: "e.g. Ram Textiles",
           errorKey: "supplierName",
         })}
-        {renderField("Customer Name", customerName, setCustomerName, {
-          testID: "po-customer-input",
-          placeholder: "Filled when sold",
-          errorKey: "customerName",
-          optional: true,
-        })}
 
         <View style={styles.row}>
           <View style={styles.rowItem}>
@@ -250,35 +232,13 @@ export default function POForm() {
           ) : null}
         </View>
 
-        {renderField("Sold Price (₹ per piece)", soldPrice, (v) => setSoldPrice(v.replace(/[^0-9.]/g, "")), {
-          testID: "po-sold-input",
-          placeholder: "Price you sold at",
-          errorKey: "soldPrice",
+        {renderField("Selling Price (₹ per piece)", sellingPrice, (v) => setSellingPrice(v.replace(/[^0-9.]/g, "")), {
+          testID: "po-selling-input",
+          placeholder: "Intended sale price",
+          errorKey: "sellingPrice",
           keyboardType: "decimal-pad",
           optional: true,
         })}
-
-        <View style={styles.field}>
-          <View style={styles.dateLabelRow}>
-            <Text style={styles.label}>
-              Sale Date <Text style={styles.optional}>(optional)</Text>
-            </Text>
-            <Pressable onPress={() => setSaleDate(todayISO())} testID="po-sale-date-today">
-              <Text style={styles.todayChip}>Today</Text>
-            </Pressable>
-          </View>
-          <TextInput
-            testID="po-sale-date-input"
-            style={[styles.input, errors.saleDate && styles.inputError]}
-            placeholder="Leave empty if not sold yet"
-            placeholderTextColor={Colors.muted}
-            value={saleDate}
-            onChangeText={setSaleDate}
-          />
-          {errors.saleDate ? (
-            <Text style={styles.fieldError}>{errors.saleDate}</Text>
-          ) : null}
-        </View>
 
         {apiError ? (
           <Text style={styles.apiError} testID="po-form-api-error">

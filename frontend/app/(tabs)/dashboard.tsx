@@ -12,7 +12,7 @@ import { useRouter, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
-import { api, DashboardStats, MonthlyStat, PurchaseOrder } from "@/src/api/client";
+import { api, DashboardStats, MonthlyStat, PurchaseOrder, Sale } from "@/src/api/client";
 import { useAuth } from "@/src/context/AuthContext";
 import { formatCurrency, formatDate } from "@/src/utils/format";
 import { Colors, Spacing, Radius, Fonts } from "@/src/theme";
@@ -24,7 +24,8 @@ export default function Dashboard() {
 
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [monthly, setMonthly] = useState<MonthlyStat[]>([]);
-  const [recent, setRecent] = useState<PurchaseOrder[]>([]);
+  const [recentPos, setRecentPos] = useState<PurchaseOrder[]>([]);
+  const [recentSales, setRecentSales] = useState<Sale[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -32,14 +33,16 @@ export default function Dashboard() {
   const load = useCallback(async () => {
     try {
       setError("");
-      const [s, m, pos] = await Promise.all([
+      const [s, m, pos, sales] = await Promise.all([
         api.get<DashboardStats>("/dashboard/stats"),
         api.get<MonthlyStat[]>("/dashboard/monthly"),
         api.get<PurchaseOrder[]>("/purchase-orders"),
+        api.get<Sale[]>("/sales"),
       ]);
       setStats(s);
       setMonthly(m);
-      setRecent(pos.slice(0, 5));
+      setRecentPos(pos.slice(0, 3));
+      setRecentSales(sales.slice(0, 3));
     } catch (e: any) {
       setError(e?.message || "Failed to load metrics.");
     } finally {
@@ -139,7 +142,7 @@ export default function Dashboard() {
                   { color: profitPositive ? "rgba(255,255,255,0.6)" : Colors.error },
                 ]}
               >
-                from {stats?.sold_orders ?? 0} sold orders
+                from {stats?.sold_items ?? 0} items sold
               </Text>
             </View>
 
@@ -161,24 +164,28 @@ export default function Dashboard() {
             </View>
 
             <View style={styles.countRow}>
-              <View style={styles.countItem} testID="dashboard-total-orders">
-                <Text style={styles.countValue}>{stats?.total_orders ?? 0}</Text>
-                <Text style={styles.countLabel}>Orders</Text>
+              <View style={styles.countItem} testID="dashboard-purchased-items">
+                <Text style={styles.countValue}>{stats?.purchased_items ?? 0}</Text>
+                <Text style={styles.countLabel}>Purchased</Text>
               </View>
               <View style={styles.countDivider} />
-              <View style={styles.countItem} testID="dashboard-instock-orders">
-                <Text style={styles.countValue}>{stats?.in_stock_orders ?? 0}</Text>
-                <Text style={styles.countLabel}>In Stock</Text>
-              </View>
-              <View style={styles.countDivider} />
-              <View style={styles.countItem} testID="dashboard-sold-orders">
-                <Text style={styles.countValue}>{stats?.sold_orders ?? 0}</Text>
+              <View style={styles.countItem} testID="dashboard-sold-items">
+                <Text style={[styles.countValue, { color: Colors.success }]}>
+                  {stats?.sold_items ?? 0}
+                </Text>
                 <Text style={styles.countLabel}>Sold</Text>
               </View>
               <View style={styles.countDivider} />
-              <View style={styles.countItem} testID="dashboard-total-quantity">
-                <Text style={styles.countValue}>{stats?.total_quantity ?? 0}</Text>
-                <Text style={styles.countLabel}>Pieces</Text>
+              <View style={styles.countItem} testID="dashboard-instock-items">
+                <Text style={[styles.countValue, { color: Colors.brandPrimary }]}>
+                  {stats?.in_stock_items ?? 0}
+                </Text>
+                <Text style={styles.countLabel}>In Stock</Text>
+              </View>
+              <View style={styles.countDivider} />
+              <View style={styles.countItem} testID="dashboard-total-orders">
+                <Text style={styles.countValue}>{stats?.total_orders ?? 0}</Text>
+                <Text style={styles.countLabel}>POs</Text>
               </View>
             </View>
 
@@ -240,13 +247,13 @@ export default function Dashboard() {
             )}
 
             <View style={styles.sectionRow}>
-              <Text style={styles.sectionTitle}>Recent Activity</Text>
-              <Pressable onPress={() => router.push("/(tabs)/orders")} testID="dashboard-view-all">
+              <Text style={styles.sectionTitle}>Recent Purchases</Text>
+              <Pressable onPress={() => router.push("/(tabs)/orders")} testID="dashboard-view-all-purchases">
                 <Text style={styles.viewAll}>View all</Text>
               </Pressable>
             </View>
 
-            {recent.length === 0 ? (
+            {recentPos.length === 0 ? (
               <View style={styles.emptyBox} testID="dashboard-empty">
                 <Ionicons name="cube-outline" size={36} color={Colors.borderStrong} />
                 <Text style={styles.emptyText}>No purchase orders yet</Text>
@@ -259,7 +266,7 @@ export default function Dashboard() {
                 </Pressable>
               </View>
             ) : (
-              recent.map((po) => (
+              recentPos.map((po) => (
                 <Pressable
                   key={po.id}
                   style={styles.recentCard}
@@ -267,22 +274,56 @@ export default function Dashboard() {
                   testID={`recent-po-${po.po_number}`}
                 >
                   <View style={styles.recentIcon}>
-                    <Ionicons
-                      name={po.sale_date ? "checkmark-done" : "cube-outline"}
-                      size={18}
-                      color={po.sale_date ? Colors.success : Colors.onBrandTertiary}
-                    />
+                    <Ionicons name="cube-outline" size={18} color={Colors.onBrandTertiary} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.recentName} numberOfLines={1}>
                       {po.product_name}
                     </Text>
                     <Text style={styles.recentMeta}>
-                      {po.po_number} · {formatDate(po.purchase_date)}
+                      {po.po_number} · {po.quantity} pcs · {formatDate(po.purchase_date)}
                     </Text>
                   </View>
                   <Text style={styles.recentAmount}>
                     {formatCurrency(po.actual_price * po.quantity)}
+                  </Text>
+                </Pressable>
+              ))
+            )}
+
+            <View style={styles.sectionRow}>
+              <Text style={styles.sectionTitle}>Recent Sales</Text>
+              <Pressable onPress={() => router.push("/(tabs)/sales")} testID="dashboard-view-all-sales">
+                <Text style={styles.viewAll}>View all</Text>
+              </Pressable>
+            </View>
+
+            {recentSales.length === 0 ? (
+              <View style={styles.emptyBox} testID="dashboard-sales-empty">
+                <Ionicons name="pricetags-outline" size={36} color={Colors.borderStrong} />
+                <Text style={styles.emptyText}>No sales recorded yet</Text>
+              </View>
+            ) : (
+              recentSales.map((sale) => (
+                <Pressable
+                  key={sale.id}
+                  style={styles.recentCard}
+                  onPress={() => router.push(`/sale-form?id=${sale.id}`)}
+                  testID={`recent-sale-${sale.sale_number}`}
+                >
+                  <View style={[styles.recentIcon, { backgroundColor: Colors.successTint }]}>
+                    <Ionicons name="pricetags-outline" size={18} color={Colors.success} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.recentName} numberOfLines={1}>
+                      {sale.product_name}
+                    </Text>
+                    <Text style={styles.recentMeta}>
+                      {sale.sale_number} · {sale.quantity} pcs · {formatDate(sale.sale_date)}
+                    </Text>
+                  </View>
+                  <Text style={[styles.recentAmount, { color: Colors.success }]}>
+                    {formatCurrency(sale.sold_price * sale.quantity)}
                   </Text>
                 </Pressable>
               ))

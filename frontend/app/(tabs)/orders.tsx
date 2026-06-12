@@ -85,7 +85,8 @@ export default function Orders() {
   }, [search, statusFilter, dateFilter, load]);
 
   const renderItem = ({ item }: { item: PurchaseOrder }) => {
-    const sold = !!item.sale_date;
+    const fullySold = item.sold_quantity >= item.quantity;
+    const partial = item.sold_quantity > 0 && !fullySold;
     return (
       <Pressable
         style={styles.card}
@@ -94,9 +95,23 @@ export default function Orders() {
       >
         <View style={styles.cardTop}>
           <Text style={styles.poNumber}>{item.po_number}</Text>
-          <View style={[styles.badge, sold ? styles.badgeSold : styles.badgeStock]}>
-            <Text style={[styles.badgeText, { color: sold ? Colors.success : Colors.onBrandTertiary }]}>
-              {sold ? "SOLD" : "IN STOCK"}
+          <View
+            style={[
+              styles.badge,
+              fullySold ? styles.badgeSold : partial ? styles.badgePartial : styles.badgeStock,
+            ]}
+          >
+            <Text
+              style={[
+                styles.badgeText,
+                { color: fullySold ? Colors.success : Colors.onBrandTertiary },
+              ]}
+            >
+              {fullySold
+                ? "SOLD"
+                : partial
+                  ? `PARTIAL ${item.sold_quantity}/${item.quantity}`
+                  : "IN STOCK"}
             </Text>
           </View>
         </View>
@@ -117,8 +132,12 @@ export default function Orders() {
             <Text style={styles.metaValue}>{formatCurrency(item.actual_price)}</Text>
           </View>
           <View style={styles.metaItem}>
-            <Text style={styles.metaLabel}>MRP</Text>
-            <Text style={styles.metaValue}>{formatCurrency(item.mrp_price)}</Text>
+            <Text style={styles.metaLabel}>Sell @</Text>
+            <Text style={styles.metaValue}>
+              {item.selling_price != null
+                ? formatCurrency(item.selling_price)
+                : formatCurrency(item.mrp_price)}
+            </Text>
           </View>
           <View style={[styles.metaItem, { alignItems: "flex-end", flex: 1 }]}>
             <Text style={styles.metaLabel}>Purchased</Text>
@@ -329,6 +348,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
   },
   badgeSold: { backgroundColor: Colors.successTint },
+  badgePartial: { backgroundColor: "#FFE9C2" },
   badgeStock: { backgroundColor: Colors.brandTertiary },
   badgeText: { fontSize: 10, fontFamily: Fonts.displayMedium, letterSpacing: 0.8 },
   productName: {

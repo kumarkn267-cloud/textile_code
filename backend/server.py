@@ -11,6 +11,7 @@ load_dotenv(ROOT_DIR / '.env')
 from database import client, db  # noqa: E402
 from routes.auth import router as auth_router  # noqa: E402
 from routes.purchase_orders import router as po_router  # noqa: E402
+from routes.sales import router as sales_router  # noqa: E402
 
 app = FastAPI(title="TextileTrack API")
 
@@ -24,6 +25,7 @@ async def root():
 
 api_router.include_router(auth_router)
 api_router.include_router(po_router)
+api_router.include_router(sales_router)
 
 app.include_router(api_router)
 
@@ -46,6 +48,8 @@ logger = logging.getLogger(__name__)
 async def startup_event():
     await db.users.create_index("mobile_number", unique=True)
     await db.purchase_orders.create_index([("user_id", 1), ("created_at", -1)])
+    await db.sales.create_index([("user_id", 1), ("created_at", -1)])
+    await db.sales.create_index([("user_id", 1), ("po_id", 1)])
 
 
 @app.on_event("shutdown")

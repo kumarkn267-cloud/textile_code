@@ -65,7 +65,7 @@ export default function PODetail() {
     );
   }
 
-  if (error || !po) {
+  if (!po) {
     return (
       <View style={styles.centerFull} testID="po-detail-error">
         <Text style={styles.errorText}>{error || "Not found."}</Text>
@@ -80,12 +80,12 @@ export default function PODetail() {
     );
   }
 
-  const sold = !!po.sale_date;
-  const effSoldPrice = po.sold_price ?? po.mrp_price;
+  const fullySold = po.sold_quantity >= po.quantity;
+  const partial = po.sold_quantity > 0 && !fullySold;
+  const remaining = po.quantity - po.sold_quantity;
   const totalCost = po.actual_price * po.quantity;
-  const totalMrp = po.mrp_price * po.quantity;
-  const totalSold = effSoldPrice * po.quantity;
-  const profit = (effSoldPrice - po.actual_price) * po.quantity;
+  const sellAt = po.selling_price ?? po.mrp_price;
+  const marginPerPiece = sellAt - po.actual_price;
 
   return (
     <View style={styles.container}>
@@ -99,8 +99,15 @@ export default function PODetail() {
             >
               <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
             </Pressable>
-            <View style={[styles.badge, sold ? styles.badgeSold : styles.badgeStock]}>
-              <Text style={styles.badgeText}>{sold ? "SOLD" : "IN STOCK"}</Text>
+            <View
+              style={[
+                styles.badge,
+                fullySold ? styles.badgeSold : partial ? styles.badgePartial : styles.badgeStock,
+              ]}
+            >
+              <Text style={styles.badgeText}>
+                {fullySold ? "SOLD" : partial ? "PARTIALLY SOLD" : "IN STOCK"}
+              </Text>
             </View>
           </View>
           <Text style={styles.poNumber} testID="po-detail-number">
@@ -115,6 +122,31 @@ export default function PODetail() {
         </View>
 
         <View style={styles.body}>
+          <Text style={styles.sectionTitle}>Stock</Text>
+          <View style={styles.stockRow} testID="po-detail-stock">
+            <View style={styles.stockCell}>
+              <Text style={styles.stockValue}>{po.quantity}</Text>
+              <Text style={styles.stockLabel}>Purchased</Text>
+            </View>
+            <View style={styles.stockDivider} />
+            <View style={styles.stockCell}>
+              <Text style={[styles.stockValue, { color: Colors.success }]} testID="po-detail-sold-qty">
+                {po.sold_quantity}
+              </Text>
+              <Text style={styles.stockLabel}>Sold</Text>
+            </View>
+            <View style={styles.stockDivider} />
+            <View style={styles.stockCell}>
+              <Text
+                style={[styles.stockValue, { color: remaining > 0 ? Colors.brandPrimary : Colors.muted }]}
+                testID="po-detail-remaining-qty"
+              >
+                {remaining}
+              </Text>
+              <Text style={styles.stockLabel}>In Stock</Text>
+            </View>
+          </View>
+
           <Text style={styles.sectionTitle}>Financials</Text>
           <View style={styles.section} testID="po-detail-financials">
             <View style={styles.lineRow}>
@@ -125,82 +157,54 @@ export default function PODetail() {
               <Text style={styles.lineLabel}>MRP Price (per piece)</Text>
               <Text style={styles.lineValue}>{formatCurrency(po.mrp_price)}</Text>
             </View>
-            {po.sold_price != null ? (
-              <View style={styles.lineRow}>
-                <Text style={styles.lineLabel}>Sold Price (per piece)</Text>
-                <Text style={styles.lineValue} testID="po-detail-sold-price">
-                  {formatCurrency(po.sold_price)}
-                </Text>
-              </View>
-            ) : null}
             <View style={styles.lineRow}>
-              <Text style={styles.lineLabel}>Total Cost</Text>
-              <Text style={styles.lineValue}>{formatCurrency(totalCost)}</Text>
+              <Text style={styles.lineLabel}>Selling Price (per piece)</Text>
+              <Text style={styles.lineValue} testID="po-detail-selling-price">
+                {po.selling_price != null ? formatCurrency(po.selling_price) : "—"}
+              </Text>
             </View>
             <View style={styles.lineRow}>
-              <Text style={styles.lineLabel}>Total MRP Value</Text>
-              <Text style={styles.lineValue}>{formatCurrency(totalMrp)}</Text>
+              <Text style={styles.lineLabel}>Total Purchase Cost</Text>
+              <Text style={styles.lineValue} testID="po-detail-total-cost">
+                {formatCurrency(totalCost)}
+              </Text>
             </View>
-            {sold ? (
-              <View style={styles.lineRow}>
-                <Text style={styles.lineLabel}>Total Sold Amount</Text>
-                <Text style={styles.lineValue} testID="po-detail-sold-total">
-                  {formatCurrency(totalSold)}
-                </Text>
-              </View>
-            ) : null}
+            <View style={styles.lineRow}>
+              <Text style={styles.lineLabel}>Date of Purchase</Text>
+              <Text style={styles.lineValue}>{formatDate(po.purchase_date)}</Text>
+            </View>
             <View style={[styles.lineRow, styles.profitRow]}>
               <Text style={[styles.lineLabel, { color: Colors.onBrandTertiary }]}>
-                {sold
-                  ? profit >= 0
-                    ? "Profit Earned"
-                    : "Loss Incurred"
-                  : "Potential Profit (at MRP)"}
+                Margin per piece
               </Text>
               <Text
                 style={[
                   styles.profitValue,
-                  { color: profit >= 0 ? Colors.success : Colors.error },
+                  { color: marginPerPiece >= 0 ? Colors.success : Colors.error },
                 ]}
-                testID="po-detail-profit"
+                testID="po-detail-margin"
               >
-                {formatCurrency(profit)}
+                {formatCurrency(marginPerPiece)}
               </Text>
             </View>
           </View>
 
-          <Text style={styles.sectionTitle}>Timeline</Text>
-          <View style={styles.section} testID="po-detail-timeline">
-            <View style={styles.lineRow}>
-              <View style={styles.timelineLabel}>
-                <Ionicons name="cart-outline" size={16} color={Colors.brandPrimary} />
-                <Text style={styles.lineLabel}>Date of Purchase</Text>
-              </View>
-              <Text style={styles.lineValue}>{formatDate(po.purchase_date)}</Text>
-            </View>
-            <View style={styles.lineRow}>
-              <View style={styles.timelineLabel}>
-                <Ionicons
-                  name="checkmark-done-outline"
-                  size={16}
-                  color={sold ? Colors.success : Colors.muted}
-                />
-                <Text style={styles.lineLabel}>Date of Sale</Text>
-              </View>
-              <Text style={styles.lineValue}>{formatDate(po.sale_date)}</Text>
-            </View>
-            {po.customer_name ? (
-              <View style={styles.lineRow}>
-                <View style={styles.timelineLabel}>
-                  <Ionicons name="person-outline" size={16} color={Colors.brandPrimary} />
-                  <Text style={styles.lineLabel}>Customer</Text>
-                </View>
-                <Text style={styles.lineValue} testID="po-detail-customer">
-                  {po.customer_name}
-                </Text>
-              </View>
-            ) : null}
-          </View>
+          {remaining > 0 && (
+            <Pressable
+              testID="po-record-sale-button"
+              style={styles.sellBtn}
+              onPress={() => router.push(`/sale-form?po_id=${po.id}`)}
+            >
+              <Ionicons name="pricetags-outline" size={18} color={Colors.onBrandPrimary} />
+              <Text style={styles.sellBtnText}>Record a Sale</Text>
+            </Pressable>
+          )}
+
+          {error ? (
+            <Text style={styles.inlineError} testID="po-detail-action-error">
+              {error}
+            </Text>
+          ) : null}
 
           {confirmDelete ? (
             <View style={styles.confirmBox} testID="po-delete-confirm-box">
@@ -295,6 +299,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
   },
   badgeSold: { backgroundColor: Colors.success },
+  badgePartial: { backgroundColor: "#C77800" },
   badgeStock: { backgroundColor: Colors.brand },
   badgeText: {
     fontSize: 11,
@@ -323,6 +328,19 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
     marginTop: Spacing.sm,
   },
+  stockRow: {
+    flexDirection: "row",
+    backgroundColor: Colors.surfaceSecondary,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingVertical: Spacing.lg,
+    marginBottom: Spacing.lg,
+  },
+  stockCell: { flex: 1, alignItems: "center" },
+  stockDivider: { width: 1, backgroundColor: Colors.border },
+  stockValue: { fontSize: 20, fontFamily: Fonts.display, color: Colors.onSurface },
+  stockLabel: { fontSize: 11, color: Colors.muted, marginTop: 2 },
   section: {
     backgroundColor: Colors.surfaceSecondary,
     borderRadius: Radius.lg,
@@ -337,7 +355,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: Spacing.sm + 2,
   },
-  timelineLabel: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   lineLabel: { fontSize: 13, color: Colors.muted },
   lineValue: { fontSize: 14, fontFamily: Fonts.displayMedium, color: Colors.onSurface },
   profitRow: {
@@ -350,6 +367,27 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   profitValue: { fontSize: 18, fontFamily: Fonts.display },
+  sellBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    backgroundColor: Colors.brandSecondary,
+    borderRadius: Radius.pill,
+    paddingVertical: 15,
+    marginBottom: Spacing.lg,
+  },
+  sellBtnText: {
+    color: Colors.onBrandPrimary,
+    fontSize: 15,
+    fontFamily: Fonts.display,
+  },
+  inlineError: {
+    color: Colors.error,
+    textAlign: "center",
+    marginBottom: Spacing.md,
+    fontSize: 13,
+  },
   deleteBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -357,8 +395,6 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingVertical: Spacing.md,
     borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: Colors.errorTint,
     backgroundColor: Colors.errorTint,
   },
   deleteText: { color: Colors.error, fontFamily: Fonts.displayMedium, fontSize: 14 },

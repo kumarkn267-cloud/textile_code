@@ -75,13 +75,12 @@ export interface PurchaseOrder {
   po_number: string;
   product_name: string;
   supplier_name: string;
-  customer_name: string | null;
   quantity: number;
   mrp_price: number;
   actual_price: number;
-  sold_price: number | null;
+  selling_price: number | null;
   purchase_date: string;
-  sale_date: string | null;
+  sold_quantity: number;
   created_at: string;
   updated_at: string;
 }
@@ -89,13 +88,35 @@ export interface PurchaseOrder {
 export interface POPayload {
   product_name: string;
   supplier_name: string;
-  customer_name: string | null;
   quantity: number;
   mrp_price: number;
   actual_price: number;
-  sold_price: number | null;
+  selling_price: number | null;
   purchase_date: string;
-  sale_date: string | null;
+}
+
+export interface Sale {
+  id: string;
+  sale_number: string;
+  po_id: string;
+  po_number: string;
+  product_name: string;
+  supplier_name: string;
+  actual_price: number;
+  customer_name: string | null;
+  quantity: number;
+  sold_price: number;
+  sale_date: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SalePayload {
+  po_id: string;
+  customer_name: string | null;
+  quantity: number;
+  sold_price: number;
+  sale_date: string;
 }
 
 export interface MonthlyStat {
@@ -110,10 +131,11 @@ export interface MonthlyStat {
 
 export interface DashboardStats {
   total_orders: number;
+  total_sales: number;
+  purchased_items: number;
+  sold_items: number;
+  in_stock_items: number;
   total_purchase_value: number;
   total_sales_value: number;
   net_profit: number;
-  sold_orders: number;
-  in_stock_orders: number;
-  total_quantity: number;
 }
