@@ -39,11 +39,24 @@
 - ✅ All 5 screens with design-guideline styling, testIDs everywhere
 - ✅ Tested: 22/22 backend pytest (/app/backend/tests/test_textiletrack.py), 14/14 frontend E2E flows (test_reports iteration 1)
 
+## Implemented (2026-02 / session 1, feature 2: Sold Price + Monthly Summary)
+- ✅ sold_price field on POs (optional; form requires it when sale_date set; backend falls back to MRP for old orders)
+- ✅ Profit = (sold_price − actual_price) × qty; sold amount = sold_price × qty; purchases = actual_price × qty
+- ✅ GET /api/dashboard/monthly + dashboard "Monthly Summary" cards (Investment, Sold Amount, Profit, Loss, net per month)
+- ✅ PO detail shows Sold Price, Total Sold Amount, Profit Earned/Loss Incurred; form has Sold Price input with validation
+- ✅ Self-tested: curl math verification (profit/loss/month buckets) + screenshot E2E (dashboard, detail, edit form prefill)
+- ❌ Forgot PIN via SMS OTP — user declined ("don't add verification")
+
 ## Backlog / Future
 - P2: Migrate deprecated shadow* props to boxShadow (RN-web cosmetic warnings)
 - P2: Atomic PO number generation (counters collection) for concurrent/multi-device use
 - P2: Mongo aggregation pipeline for dashboard stats at scale
-- Ideas: Forgot PIN flow (SMS OTP), CSV/PDF export of orders, monthly profit chart, low-stock alerts
+- Ideas: CSV/PDF export of orders, monthly profit chart, low-stock alerts
+- Declined by user: Forgot PIN via SMS OTP
+
+## Test Credentials
+See /app/memory/test_credentials.md (mobile 9876543210 / PIN 123456)
+TP), CSV/PDF export of orders, monthly profit chart, low-stock alerts
 
 ## Test Credentials
 See /app/memory/test_credentials.md (mobile 9876543210 / PIN 123456)
