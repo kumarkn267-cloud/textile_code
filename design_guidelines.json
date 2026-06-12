@@ -1,0 +1,159 @@
+{
+  "app_name": "TextileTrack",
+  "personality": "2 Material You / Expressive LIGHT",
+  "personality_one_liner": "A vibrant, modern business app using adaptive tonal surfaces and rich warm colors to make inventory management feel energetic and professional.",
+  "color": {
+    "surface": "#FFF9F2",
+    "onSurface": "#1C1914",
+    "surfaceSecondary": "#FFFFFF",
+    "onSurfaceSecondary": "#38332D",
+    "surfaceTertiary": "#F2EAE1",
+    "onSurfaceTertiary": "#4F473E",
+    "surfaceInverse": "#2B2621",
+    "onSurfaceInverse": "#FFFFFF",
+    "brand": "#E87A00",
+    "brandPrimary": "#D16200",
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#B83A00",
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#FFEDD6",
+    "onBrandTertiary": "#9A4C00",
+    "success": "#2E7D32",
+    "onSuccess": "#FFFFFF",
+    "warning": "#F57C00",
+    "onWarning": "#FFFFFF",
+    "error": "#D32F2F",
+    "onError": "#FFFFFF",
+    "info": "#1C1914",
+    "onInfo": "#FFFFFF",
+    "border": "#E6DCD0",
+    "borderStrong": "#C2B2A3",
+    "divider": "#E6DCD0"
+  },
+  "typography": {
+    "displayFontFamily": "Space Grotesk",
+    "textFontFamily": "Roboto Flex",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Use adaptive tonal spacing. Maintain generous padding around content. Forms need breathing room. Sticky CTAs should clear safe areas.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 6,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
+  },
+  "shadow_tier": "0",
+  "navigation": "bottom_tabs",
+  "icon_set": "Phosphor",
+  "glassmorphism": {
+    "enabled": "true",
+    "do's": [
+      "Use glass on Bottom tab bar",
+      "Use glass on Sticky top headers when lists scroll behind them",
+      "Use glass on Floating Action Buttons (FAB)"
+    ],
+    "dont's": [
+      "Do not use glass on regular list items or form inputs",
+      "Do not overdo blur; always pair with translucent base tint for readability"
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Auth",
+      "purpose": "A streamlined mobile number and 6-digit PIN login screen.",
+      "states": {
+        "loading": "Centered spinner over the keypad.",
+        "empty": "N/A",
+        "error": "Inline text below the PIN input indicating incorrect code."
+      },
+      "layout": "App logo at the top. 'Enter your 6-digit PIN' header. A segmented 6-box input row displaying progress. A numeric keypad positioned at the bottom 1/3 of the screen. 'Forgot PIN?' link below the dots. No standard keyboard, use custom large numeric keys."
+    },
+    {
+      "name": "Dashboard",
+      "purpose": "Provides high-level profit and loss metrics along with total purchases and sales.",
+      "states": {
+        "loading": "Skeleton UI for KPI cards.",
+        "empty": "Illustration showing no data yet, with a prompt to add the first PO.",
+        "error": "Error message with a retry button to fetch metrics."
+      },
+      "layout": "Header with user greeting. A row of large tonal KPI cards (Total Purchases, Total Sales, Net Profit). Use vibrant `brandTertiary` containers for positive metrics. Followed by a 'Recent Activity' short list."
+    },
+    {
+      "name": "PurchaseOrders",
+      "purpose": "List of all Purchase Orders with search and date filters.",
+      "states": {
+        "loading": "Skeleton list items.",
+        "empty": "Empty box illustration centered on screen with 'No Purchase Orders found' and 'Create your first PO' CTA.",
+        "error": "Error message indicating failure to load list, with Retry CTA."
+      },
+      "layout": "Sticky top section containing Search Bar and segmented Date Filters. Scrollable list of PO cards below. Cards should display Supplier, Date, Qty, and Price. A sticky Floating Action Button (FAB) at bottom-right for 'Add PO'."
+    },
+    {
+      "name": "POForm",
+      "purpose": "Add or Edit a Purchase Order.",
+      "states": {
+        "loading": "Spinner during submission.",
+        "empty": "N/A",
+        "error": "Form validation error messages under the respective fields."
+      },
+      "layout": "Single-column scrollable form. Labels above inputs. Fields: Product Name, Supplier Name, Customer Name, Quantity, MRP, Actual Price, Purchase Date, Sale Date. The 'Save PO' button must be sticky at the bottom inside KeyboardAvoidingView."
+    },
+    {
+      "name": "PODetail",
+      "purpose": "View complete details of a specific Purchase Order.",
+      "states": {
+        "loading": "Skeleton view of the detail layout.",
+        "empty": "N/A",
+        "error": "Error state with a back button."
+      },
+      "layout": "Large hero header displaying the PO Number and Product Name. Grouped tonal sections below for Financials (MRP, Actual Price) and Timeline (Purchase Date, Sale Date). Floating 'Edit' button."
+    }
+  ],
+  "images": {
+    "login_hero_texture": {
+      "url": "https://images.unsplash.com/photo-1619459074324-33d5f591c53e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2MzR8MHwxfHNlYXJjaHwzfHxtb2Rlcm4lMjB0ZXh0aWxlJTIwZmFicmljJTIwdGV4dHVyZXxlbnwwfHx8fDE3ODEyNzQyNTd8MA&ixlib=rb-4.1.0&q=85",
+      "dark": "https://images.unsplash.com/photo-1643313262988-cdc5f50c6019?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2MzR8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjB0ZXh0aWxlJTIwZmFicmljJTIwdGV4dHVyZXxlbnwwfHx8fDE3ODEyNzQyNTd8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Modern textile fabric texture"
+    },
+    "empty_po_box": {
+      "url": "https://images.unsplash.com/photo-1573376670774-4427757f7963?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MTN8MHwxfHNlYXJjaHwxfHxlbXB0eSUyMGJveCUyMGNsaXBib2FyZCUyMG1pbmltYWx8ZW58MHx8fHwxNzgxMjc0MjU3fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Empty white box for no records"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Strict adherence to NO BLUES rule. We are using Warm Amber, Terracotta, and Sand to align with 'Vibrant colorful' yet business-appropriate context.",
+    "Implement the 6-digit PIN screen using a segmented 6-box row and a custom numeric keypad, avoiding the native keyboard. Auto-advance between boxes.",
+    "Use tonal layering (shadow 0) across cards and metrics in the dashboard. Differentiate 'Profit/Loss' cards using `brandTertiary` vs `surfaceSecondary`.",
+    "Apply Glassmorphism to the sticky Search/Filter bar in PurchaseOrders screen and the FAB.",
+    "Every form must use a sticky CTA at the bottom inside KeyboardAvoidingView to ensure thumb accessibility.",
+    "Use the `login_hero_texture` image behind the Auth header with a gradient-to-dark scrim pattern to ensure text readability.",
+    "In PurchaseOrders, provide Empty/Loading/Error states that take up flex: 1 of the scroll view area."
+  ]
+}
