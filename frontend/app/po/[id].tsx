@@ -437,10 +437,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xl,
     paddingVertical: 14,
     borderRadius: Radius.pill,
-    shadowColor: Colors.brandSecondary,
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
+    boxShadow: "0 4px 10px rgba(184,58,0,0.35)",
     elevation: 6,
   },
   editFabText: {

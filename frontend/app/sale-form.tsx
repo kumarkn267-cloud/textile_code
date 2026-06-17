@@ -50,6 +50,12 @@ export default function SaleForm() {
       try {
         const allPos = await api.get<PurchaseOrder[]>("/purchase-orders");
         setPos(allPos);
+        if (!isEdit && po_id) {
+          const preselected = allPos.find((p) => p.id === po_id);
+          if (preselected?.selling_price != null) {
+            setSoldPrice(String(preselected.selling_price));
+          }
+        }
         if (isEdit) {
           const sale = await api.get<Sale>(`/sales/${id}`);
           setEditSale(sale);

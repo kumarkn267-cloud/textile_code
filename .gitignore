@@ -76,6 +76,13 @@ agenthub/agents/youtube/db
 # Build caches
 .cache/
 
+# Environment files
+*.env
+**/.env
+
+# Metro caches
+**/.metro-cache/
+
 memory/test_credentials.md
 
 # Mobile development

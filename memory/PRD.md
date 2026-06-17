@@ -27,10 +27,12 @@
 
 ## Frontend Screens
 - /auth — Login/Sign Up tabs, textile hero image, custom 6-digit PIN keypad (PinPad component)
-- /(tabs)/dashboard — greeting, net profit card, purchases/sales KPI cards, counts row, recent activity, logout
-- /(tabs)/orders — sticky search + status & date filter chips, PO cards, FAB to add
-- /po-form — add/edit form (sticky save, inline validation, YYYY-MM-DD date inputs with "Today" chips)
-- /po/[id] — dark hero, financials w/ profit, timeline, edit FAB, inline delete confirm
+- /(tabs)/dashboard — net profit card, purchases/sales KPI cards, item counts (purchased/sold/in stock/POs), Monthly Summary, Recent Purchases + Recent Sales, logout
+- /(tabs)/orders ("Purchases") — search + status & date filter chips, PO cards (IN STOCK/PARTIAL x/y/SOLD badges), FAB
+- /(tabs)/sales ("Sales") — search, sale cards (profit tag, qty, sold @, total, date), FAB; tap card → edit
+- /po-form — add/edit purchase (product, supplier, qty, MRP, actual, selling price?, purchase date)
+- /sale-form — record/edit sale: PO picker (shows remaining stock, disables sold-out), qty, sold price (prefills from PO selling_price incl. via po_id param), customer?, sale date, live profit preview, delete (edit mode)
+- /po/[id] — dark hero w/ status, Stock section (purchased/sold/remaining), Financials (margin per piece), Record-a-Sale button, edit FAB, delete (blocked if sales exist)
 
 ## Implemented (2026-02 / session 1, fork)
 - ✅ Full auth (register/login/me, JWT, bcrypt PIN hashing) — per integration playbook
@@ -47,11 +49,18 @@
 - ✅ Self-tested: curl math verification (profit/loss/month buckets) + screenshot E2E (dashboard, detail, edit form prefill)
 - ❌ Forgot PIN via SMS OTP — user declined ("don't add verification")
 
+## Implemented (2026-02 / session 1, feature 3: Purchase/Sale split — "Item Sold" page)
+- ✅ Sales are now separate records (sales collection) linked to POs: customer, sold price, sale date, quantity per sale; partial selling with stock tracking; oversell & sale-before-purchase blocked; PO delete blocked while sales exist
+- ✅ PO simplified: product, supplier, qty, MRP, actual price, selling price (intended), purchase date; status badges IN STOCK/PARTIAL/SOLD from sold_quantity
+- ✅ New Sales tab + sale form with PO picker (remaining stock shown), sold-price prefill from selling_price, live profit preview, edit/delete
+- ✅ Dashboard reworked: purchased/sold/in-stock item counts, Recent Purchases + Recent Sales, monthly summary recomputed from sales
+- ✅ Data migration ran: old sold POs converted to sale records; sold_price → selling_price
+- ✅ Tested: pytest 22/22 rewritten for new model; testing agent frontend E2E passed (iteration 3); 1 HIGH bug (sold-price prefill via po_id param) found and FIXED + verified via screenshot; shadow* → boxShadow warnings cleaned
+
 ## Backlog / Future
-- P2: Migrate deprecated shadow* props to boxShadow (RN-web cosmetic warnings)
-- P2: Atomic PO number generation (counters collection) for concurrent/multi-device use
+- P2: Atomic PO/sale number generation (counters collection) for concurrent/multi-device use
 - P2: Mongo aggregation pipeline for dashboard stats at scale
-- Ideas: CSV/PDF export of orders, monthly profit chart, low-stock alerts
+- Ideas: CSV/PDF export of orders/sales, monthly profit chart, low-stock alerts
 - Declined by user: Forgot PIN via SMS OTP
 
 ## Test Credentials
